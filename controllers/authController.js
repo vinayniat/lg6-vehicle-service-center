@@ -118,20 +118,27 @@ const getMe = async (req, res, next) => {
 
 const ALLOWED_ROLES = ['mechanic', 'advisor', 'admin'];
 
+const getMainAdmin = () => User.findOne({ role: 'admin' }).sort({ createdAt: 1 });
+
 // @desc    List all workshop staff users
 // @route   GET /api/auth/users
 // @access  Private (Admin only)
 const getAllUsers = async (req, res, next) => {
   try {
-    const users = await User.find()
-      .select('_id name email role createdAt')
-      .sort({ createdAt: -1 })
-      .lean();
+    const [users, mainAdmin] = await Promise.all([
+      User.find().select('_id name email role createdAt').sort({ createdAt: -1 }).lean(),
+      getMainAdmin()
+    ]);
+
+    const data = users.map((u) => ({
+      ...u,
+      isMainAdmin: mainAdmin ? u._id.toString() === mainAdmin._id.toString() : false
+    }));
 
     return res.status(200).json({
       success: true,
-      count: users.length,
-      data: users
+      count: data.length,
+      data
     });
   } catch (error) {
     return next(error);
@@ -151,22 +158,46 @@ const updateUserRole = async (req, res, next) => {
       });
     }
 
-    const user = await User.findByIdAndUpdate(
-      req.params.id,
-      { role },
-      { new: true, runValidators: true }
-    ).select('_id name email role');
+    const [targetUser, mainAdmin] = await Promise.all([
+      User.findById(req.params.id),
+      getMainAdmin()
+    ]);
 
-    if (!user) {
+    if (!targetUser) {
       return res.status(404).json({
         success: false,
         error: 'User not found'
       });
     }
 
+    if (mainAdmin && targetUser._id.toString() === mainAdmin._id.toString()) {
+      return res.status(403).json({
+        success: false,
+        error: 'Main admin role cannot be changed'
+      });
+    }
+
+    if (
+      targetUser.role === 'admin' &&
+      (!mainAdmin || req.user.id !== mainAdmin._id.toString())
+    ) {
+      return res.status(403).json({
+        success: false,
+        error: 'Only the main admin can change another admin role'
+      });
+    }
+
+    targetUser.role = role;
+    await targetUser.save();
+
     return res.status(200).json({
       success: true,
-      data: user
+      data: {
+        _id: targetUser._id,
+        name: targetUser.name,
+        email: targetUser.email,
+        role: targetUser.role
+      }
     });
   } catch (error) {
     return next(error);

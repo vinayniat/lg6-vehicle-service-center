@@ -198,14 +198,21 @@ function renderStaffRolesTable() {
     return;
   }
 
+  const isLoggedInMainAdmin = state.users.some(
+    (user) => user.isMainAdmin && String(user._id) === String(state.user?.id)
+  );
+
   tbody.innerHTML = state.users
     .map((u) => {
       const uid = escapeHtml(u._id);
-      return `
-      <tr>
-        <td><strong>${escapeHtml(u.name)}</strong></td>
-        <td>${escapeHtml(u.email)}</td>
-        <td><span class="status-badge role-badge">${escapeHtml(u.role)}</span></td>
+      let controlsHtml = '';
+
+      if (u.isMainAdmin) {
+        controlsHtml = `<td colspan="2"><span class="rule-tag">Main Admin (Locked)</span></td>`;
+      } else if (u.role === 'admin' && !isLoggedInMainAdmin) {
+        controlsHtml = `<td colspan="2"><span class="subtitle">Admin</span></td>`;
+      } else {
+        controlsHtml = `
         <td>
           <select id="roleSelect-${uid}" class="role-select">
             <option value="mechanic" ${u.role === 'mechanic' ? 'selected' : ''}>Mechanic</option>
@@ -215,7 +222,15 @@ function renderStaffRolesTable() {
         </td>
         <td>
           <button type="button" class="btn btn-primary btn-sm" onclick="updateStaffRole('${uid}')">Save Role</button>
-        </td>
+        </td>`;
+      }
+
+      return `
+      <tr>
+        <td><strong>${escapeHtml(u.name)}</strong></td>
+        <td>${escapeHtml(u.email)}</td>
+        <td><span class="status-badge role-badge">${escapeHtml(u.role)}</span></td>
+        ${controlsHtml}
       </tr>`;
     })
     .join('');

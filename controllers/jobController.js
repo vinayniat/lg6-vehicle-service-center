@@ -1,6 +1,7 @@
 // Role 4 (Myadaboina Prasanna Kumar - 252U1R9103): Service Job CRUD & Limit Rule
 const Job = require('../models/Job');
 const Vehicle = require('../models/Vehicle');
+const User = require('../models/User');
 
 const STATUS_PIPELINE = Job.STATUS_PIPELINE || ['pending', 'in_progress', 'completed', 'closed'];
 
@@ -162,9 +163,69 @@ const deleteJob = async (req, res, next) => {
   }
 };
 
+// @desc    Get summary of all mechanics, availability, and job counts
+// @route   GET /api/jobs/mechanics-summary
+// @access  Private (Admin only)
+const getMechanicsSummary = async (req, res, next) => {
+  try {
+    const [mechanics, jobCounts] = await Promise.all([
+      User.find({ role: 'mechanic' }).select('name email role').sort({ name: 1 }).lean(),
+      Job.aggregate([
+        {
+          $group: {
+            _id: '$mechanicId',
+            activeJobs: {
+              $sum: {
+                $cond: [{ $in: ['$status', ['pending', 'in_progress']] }, 1, 0]
+              }
+            },
+            completedJobs: {
+              $sum: {
+                $cond: [{ $in: ['$status', ['completed', 'closed']] }, 1, 0]
+              }
+            },
+            totalJobs: { $sum: 1 }
+          }
+        }
+      ])
+    ]);
+
+    const countsByMechanic = new Map(
+      jobCounts.map((entry) => [String(entry._id), entry])
+    );
+
+    const data = mechanics.map((mechanic) => {
+      const stats = countsByMechanic.get(String(mechanic._id));
+      const activeJobs = stats ? stats.activeJobs : 0;
+      const completedJobs = stats ? stats.completedJobs : 0;
+      const totalJobs = stats ? stats.totalJobs : 0;
+
+      return {
+        _id: mechanic._id,
+        name: mechanic.name,
+        email: mechanic.email,
+        role: mechanic.role,
+        activeJobs,
+        completedJobs,
+        totalJobs,
+        availability: activeJobs === 0 ? 'Available' : 'Busy'
+      };
+    });
+
+    return res.status(200).json({
+      success: true,
+      count: data.length,
+      data
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 module.exports = {
   createJob,
   getJobs,
+  getMechanicsSummary,
   getJobById,
   updateJob,
   updateJobStatus,

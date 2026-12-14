@@ -11,6 +11,7 @@ const {
 const {
   createJob,
   getJobs,
+  getMechanicsSummary,
   getJobById,
   updateJob,
   updateJobStatus,
@@ -22,6 +23,7 @@ router.use(protect);
 
 router.post('/', validateJobCreation, createJob);
 router.get('/', getJobs);
+router.get('/mechanics-summary', authorizeRoles('admin'), getMechanicsSummary);
 router.get('/:id', validateObjectIdParam('id'), getJobById);
 router.put('/:id', validateObjectIdParam('id'), checkJobOwnership, updateJob);
 router.patch(

@@ -5,7 +5,8 @@ const state = {
   token: localStorage.getItem('lg6_token') || null,
   user: JSON.parse(localStorage.getItem('lg6_user') || 'null'),
   vehicles: [],
-  jobs: []
+  jobs: [],
+  mechanics: []
 };
 
 const NEXT_STATUS = {
@@ -63,23 +64,44 @@ function logout() {
   renderApp();
 }
 
+function activateWorkspaceSection(sectionId) {
+  document.querySelectorAll('.ws-tab').forEach((b) => {
+    b.classList.toggle('active', b.dataset.section === sectionId);
+  });
+  ['jobsSection', 'vehiclesSection', 'mechanicsSection'].forEach((id) => {
+    document.getElementById(id).hidden = id !== sectionId;
+  });
+}
+
 function renderApp() {
+  const mechanicsTabBtn = document.getElementById('mechanicsTabBtn');
   if (state.token && state.user) {
+    const isAdmin = state.user.role === 'admin';
     authView.hidden = true;
     dashboardView.hidden = false;
     navUser.hidden = false;
     userBadge.textContent = `${state.user.name} (${state.user.role})`;
+    mechanicsTabBtn.hidden = !isAdmin;
+    if (!isAdmin && !document.getElementById('mechanicsSection').hidden) {
+      activateWorkspaceSection('jobsSection');
+    }
     loadDashboardData();
   } else {
     authView.hidden = false;
     dashboardView.hidden = true;
     navUser.hidden = true;
+    mechanicsTabBtn.hidden = true;
+    state.mechanics = [];
   }
 }
 
 async function loadDashboardData() {
   try {
-    await Promise.all([fetchVehicles(), fetchJobs()]);
+    const tasks = [fetchVehicles(), fetchJobs()];
+    if (state.user?.role === 'admin') {
+      tasks.push(fetchMechanicsSummary());
+    }
+    await Promise.all(tasks);
     updateKPIs();
   } catch (err) {
     showToast(err.message, 'error');
@@ -105,6 +127,53 @@ async function fetchJobs() {
   const res = await apiRequest(`/jobs${query}`);
   state.jobs = res.data || [];
   renderJobsList();
+}
+
+async function fetchMechanicsSummary() {
+  const res = await apiRequest('/jobs/mechanics-summary');
+  state.mechanics = res.data || [];
+  renderMechanicsTable();
+}
+
+async function refreshJobsAndSummary() {
+  await fetchJobs();
+  updateKPIs();
+  if (state.user?.role === 'admin') {
+    await fetchMechanicsSummary();
+  }
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function renderMechanicsTable() {
+  const tbody = document.getElementById('mechanicsTableBody');
+  if (!state.mechanics.length) {
+    tbody.innerHTML = '<tr><td colspan="6">No mechanics registered yet.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = state.mechanics
+    .map((m) => {
+      const isAvailable = m.availability === 'Available';
+      const badgeClass = isAvailable ? 'availability-available' : 'availability-busy';
+      return `
+      <tr>
+        <td><strong>${escapeHtml(m.name)}</strong></td>
+        <td>${escapeHtml(m.email)}</td>
+        <td><span class="status-badge ${badgeClass}">${escapeHtml(m.availability)}</span></td>
+        <td>${Number(m.activeJobs) || 0}</td>
+        <td>${Number(m.completedJobs) || 0}</td>
+        <td>${Number(m.totalJobs) || 0}</td>
+      </tr>`;
+    })
+    .join('');
 }
 
 function updateKPIs() {
@@ -210,8 +279,7 @@ window.advanceJobStatus = async (jobId, nextStatus) => {
       body: JSON.stringify({ status: nextStatus })
     });
     showToast(`Job moved to ${nextStatus} (200 OK)`);
-    await fetchJobs();
-    updateKPIs();
+    await refreshJobsAndSummary();
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -232,8 +300,7 @@ window.deleteJob = async (id) => {
   try {
     await apiRequest(`/jobs/${id}`, { method: 'DELETE' });
     showToast('Service job deleted (200 OK)');
-    await fetchJobs();
-    updateKPIs();
+    await refreshJobsAndSummary();
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -252,11 +319,7 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
 
 document.querySelectorAll('.ws-tab').forEach((btn) => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.ws-tab').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    ['jobsSection', 'vehiclesSection'].forEach((id) => {
-      document.getElementById(id).hidden = id !== btn.dataset.section;
-    });
+    activateWorkspaceSection(btn.dataset.section);
   });
 });
 
@@ -331,8 +394,7 @@ document.getElementById('createJobForm').addEventListener('submit', async (e) =>
     });
     e.target.reset();
     showToast('Service job created (201 Created)');
-    await fetchJobs();
-    updateKPIs();
+    await refreshJobsAndSummary();
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -341,7 +403,20 @@ document.getElementById('createJobForm').addEventListener('submit', async (e) =>
 document.getElementById('logoutBtn').addEventListener('click', logout);
 document.getElementById('jobStatusFilter').addEventListener('change', fetchJobs);
 document.getElementById('myJobsOnly').addEventListener('change', fetchJobs);
-document.getElementById('refreshJobsBtn').addEventListener('click', fetchJobs);
+document.getElementById('refreshJobsBtn').addEventListener('click', async () => {
+  try {
+    await refreshJobsAndSummary();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+});
+document.getElementById('refreshMechanicsBtn').addEventListener('click', async () => {
+  try {
+    await fetchMechanicsSummary();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+});
 document.getElementById('searchVehiclesBtn').addEventListener('click', () => {
   fetchVehicles(document.getElementById('vehicleSearchInput').value);
 });

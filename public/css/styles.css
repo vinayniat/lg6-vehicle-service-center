@@ -385,6 +385,8 @@ input:focus, select:focus {
 .status-in_progress { background: #dbeafe; color: #1e40af; }
 .status-completed { background: #dcfce7; color: #166534; }
 .status-closed { background: #e2e8f0; color: #334155; }
+.availability-available { background: #dcfce7; color: #166534; }
+.availability-busy { background: #fef3c7; color: #92400e; }
 
 .job-actions {
   display: flex;

@@ -103,6 +103,7 @@
     <div class="workspace-tabs">
       <button class="ws-tab active" data-section="jobsSection">Service Jobs</button>
       <button class="ws-tab" data-section="vehiclesSection">Vehicles Registry</button>
+      <button class="ws-tab" id="mechanicsTabBtn" data-section="mechanicsSection" hidden>Mechanics Overview</button>
     </div>
 
     <!-- Section 1: Service Jobs -->
@@ -204,6 +205,31 @@
             <tbody id="vehiclesTableBody"></tbody>
           </table>
         </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Mechanics Overview (Admin Only) -->
+    <section id="mechanicsSection" class="card" hidden>
+      <div class="card-header">
+        <h3>Mechanics Overview</h3>
+        <div class="filter-bar">
+          <button class="btn btn-outline btn-sm" id="refreshMechanicsBtn">Refresh</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Mechanic Name</th>
+              <th>Email</th>
+              <th>Availability</th>
+              <th>Active Jobs</th>
+              <th>Completed Jobs</th>
+              <th>Total Jobs</th>
+            </tr>
+          </thead>
+          <tbody id="mechanicsTableBody"></tbody>
+        </table>
       </div>
     </section>
   </main>

@@ -77,6 +77,7 @@ function activateWorkspaceSection(sectionId) {
 function renderApp() {
   const mechanicsTabBtn = document.getElementById('mechanicsTabBtn');
   const assignMechanicGroup = document.getElementById('assignMechanicGroup');
+  const jobMechanicSelect = document.getElementById('jobMechanicId');
   if (state.token && state.user) {
     const isAdmin = state.user.role === 'admin';
     authView.hidden = true;
@@ -85,6 +86,7 @@ function renderApp() {
     userBadge.textContent = `${state.user.name} (${state.user.role})`;
     mechanicsTabBtn.hidden = !isAdmin;
     assignMechanicGroup.hidden = !isAdmin;
+    jobMechanicSelect.required = isAdmin;
     if (!isAdmin && !document.getElementById('mechanicsSection').hidden) {
       activateWorkspaceSection('jobsSection');
     }
@@ -95,6 +97,7 @@ function renderApp() {
     navUser.hidden = true;
     mechanicsTabBtn.hidden = true;
     assignMechanicGroup.hidden = true;
+    jobMechanicSelect.required = false;
     state.mechanics = [];
     state.editingJobId = null;
   }
@@ -260,18 +263,19 @@ function renderJobsList() {
     .map((job) => {
       const veh = job.vehicleId || {};
       const mech = job.mechanicId || {};
-      const mechId = typeof mech === 'object' ? mech._id : mech;
+      const currentMechId = typeof job.mechanicId === 'object' ? job.mechanicId?._id : job.mechanicId;
+      const otherMechanics = state.mechanics.filter(
+        (m) => String(m._id || m.id) !== String(currentMechId || '')
+      );
       const next = NEXT_STATUS[job.status];
       const isClosed = job.status === 'closed';
       const isEditing = state.editingJobId === job._id && !isClosed;
 
       const mechanicOptions = isAdmin
-        ? state.mechanics
+        ? otherMechanics
             .map((m) => {
               const mechanicIdValue = m._id || m.id;
-              return `<option value="${escapeHtml(mechanicIdValue)}" ${
-                String(mechanicIdValue) === String(mechId) ? 'selected' : ''
-              }>${escapeHtml(m.name)} (${escapeHtml(m.availability)})</option>`;
+              return `<option value="${escapeHtml(mechanicIdValue)}">${escapeHtml(m.name)} (${escapeHtml(m.availability)})</option>`;
             })
             .join('')
         : '';
@@ -492,7 +496,11 @@ document.getElementById('createJobForm').addEventListener('submit', async (e) =>
       cost: Number(document.getElementById('jobCost').value)
     };
     const mechanicSelect = document.getElementById('jobMechanicId');
-    if (state.user?.role === 'admin' && mechanicSelect && mechanicSelect.value) {
+    if (state.user?.role === 'admin') {
+      if (!mechanicSelect || !mechanicSelect.value) {
+        showToast('Please assign a mechanic before creating the job.', 'error');
+        return;
+      }
       payload.mechanicId = mechanicSelect.value;
     }
 

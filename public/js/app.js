@@ -17,6 +17,24 @@ const NEXT_STATUS = {
   completed: 'closed'
 };
 
+const VEHICLE_THUMBNAILS = [
+  'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=240&q=80',
+  'https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?auto=format&fit=crop&w=240&q=80',
+  'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?auto=format&fit=crop&w=240&q=80'
+];
+
+const VEHICLE_FALLBACK_THUMB =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 56' fill='none'%3E%3Crect width='80' height='56' rx='8' fill='%23e2e8f0'/%3E%3Cpath d='M21 36h38v-5l-4-8H25l-4 8v5Z' stroke='%23475569' stroke-width='2.5' stroke-linejoin='round'/%3E%3Ccircle cx='28' cy='38' r='3.5' fill='%23334155'/%3E%3Ccircle cx='52' cy='38' r='3.5' fill='%23334155'/%3E%3C/svg%3E";
+
+function getVehicleThumbnail(vehicle) {
+  const key = `${vehicle?.registrationNumber || ''}${vehicle?.make || ''}`;
+  let hash = 0;
+  for (let i = 0; i < key.length; i += 1) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  return VEHICLE_THUMBNAILS[hash % VEHICLE_THUMBNAILS.length];
+}
+
 // Elements
 const authView = document.getElementById('authView');
 const dashboardView = document.getElementById('dashboardView');
@@ -85,6 +103,14 @@ function renderApp() {
     dashboardView.hidden = false;
     navUser.hidden = false;
     userBadge.textContent = `${state.user.name} (${state.user.role})`;
+    const welcomeTitle = document.getElementById('welcomeTitle');
+    const welcomeUserMeta = document.getElementById('welcomeUserMeta');
+    if (welcomeTitle) {
+      welcomeTitle.textContent = `Welcome back, ${state.user.name}`;
+    }
+    if (welcomeUserMeta) {
+      welcomeUserMeta.textContent = `${state.user.name} · ${state.user.role.toUpperCase()}`;
+    }
     mechanicsTabBtn.hidden = !isAdmin;
     assignMechanicGroup.hidden = !isAdmin;
     jobMechanicSelect.required = isAdmin;
@@ -302,22 +328,34 @@ function renderVehiclesTable() {
   }
 
   tbody.innerHTML = state.vehicles
-    .map(
-      (v) => `
+    .map((v) => {
+      const thumb = getVehicleThumbnail(v);
+      return `
     <tr>
-      <td><strong>${v.registrationNumber}</strong></td>
-      <td>${v.make} ${v.model}</td>
-      <td>${v.ownerName}</td>
-      <td>${v.ownerPhone}</td>
+      <td><strong>${escapeHtml(v.registrationNumber)}</strong></td>
+      <td>
+        <div class="vehicle-cell">
+          <img
+            class="vehicle-thumb"
+            src="${thumb}"
+            alt="${escapeHtml(v.make)} ${escapeHtml(v.model)}"
+            loading="lazy"
+            onerror="this.onerror=null;this.src='${VEHICLE_FALLBACK_THUMB}'"
+          />
+          <span>${escapeHtml(v.make)} ${escapeHtml(v.model)}</span>
+        </div>
+      </td>
+      <td>${escapeHtml(v.ownerName)}</td>
+      <td>${escapeHtml(v.ownerPhone)}</td>
       <td>
         ${
           state.user?.role === 'admin'
-            ? `<button class="btn btn-danger btn-sm" onclick="deleteVehicle('${v._id}')">Delete</button>`
+            ? `<button class="btn btn-danger btn-sm" onclick="deleteVehicle('${escapeHtml(v._id)}')">Delete</button>`
             : '<span class="subtitle">Protected</span>'
         }
       </td>
-    </tr>`
-    )
+    </tr>`;
+    })
     .join('');
 }
 
@@ -353,13 +391,22 @@ function renderJobsList() {
 
       return `
       <div class="job-item">
-        <div>
-          <strong>${escapeHtml(job.description)}</strong>
-          <span class="status-badge status-${escapeHtml(job.status)}">${escapeHtml(job.status.replace('_', ' '))}</span>
-          <div class="job-meta">
-            Vehicle: <strong>${escapeHtml(veh.registrationNumber || 'N/A')}</strong> (${escapeHtml(veh.make || '')} ${escapeHtml(veh.model || '')})
-            · Mechanic: <strong>${escapeHtml(mech.name || 'Assigned')}</strong>
-            · Cost: ₹${Number(job.cost) || 0}
+        <div class="job-main">
+          <img
+            class="vehicle-thumb vehicle-thumb-lg"
+            src="${getVehicleThumbnail(veh)}"
+            alt="${escapeHtml(veh.make || 'Vehicle')} ${escapeHtml(veh.model || '')}"
+            loading="lazy"
+            onerror="this.onerror=null;this.src='${VEHICLE_FALLBACK_THUMB}'"
+          />
+          <div>
+            <strong>${escapeHtml(job.description)}</strong>
+            <span class="status-badge status-${escapeHtml(job.status)}">${escapeHtml(job.status.replace('_', ' '))}</span>
+            <div class="job-meta">
+              Vehicle: <strong>${escapeHtml(veh.registrationNumber || 'N/A')}</strong> (${escapeHtml(veh.make || '')} ${escapeHtml(veh.model || '')})
+              · Mechanic: <strong>${escapeHtml(mech.name || 'Assigned')}</strong>
+              · Cost: ₹${Number(job.cost) || 0}
+            </div>
           </div>
         </div>
         <div class="job-actions">

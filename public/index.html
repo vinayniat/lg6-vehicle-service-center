@@ -3,17 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AutoCare LG6 — Vehicle Service Center Management</title>
+  <title>Vehicle Service Center — Automotive Service &amp; Workshop Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/styles.css" />
 </head>
 <body>
   <!-- Top Navigation -->
   <header class="navbar">
     <div class="nav-brand">
-      <div class="brand-icon">LG6</div>
+      <div class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2" />
+          <circle cx="6.5" cy="16.5" r="2.5" />
+          <circle cx="16.5" cy="16.5" r="2.5" />
+        </svg>
+      </div>
       <div>
         <h1>Vehicle Service Center</h1>
-        <p class="subtitle">Brief 29 · Secure Workshop Portal</p>
+        <p class="subtitle">Automotive Service &amp; Workshop Management</p>
       </div>
     </div>
     <div class="nav-user" id="navUser" hidden>
@@ -27,51 +36,80 @@
 
   <!-- Auth View (Login & Register) -->
   <main id="authView" class="auth-container">
-    <div class="auth-card">
-      <div class="auth-tabs">
-        <button class="tab-btn active" data-tab="login">Staff Login</button>
-        <button class="tab-btn" data-tab="register">Register Staff</button>
+    <div class="auth-split">
+      <section class="auth-hero" aria-label="Workshop Overview">
+        <div class="auth-hero-overlay">
+          <span class="hero-pill">Automotive Service Operations</span>
+          <h2>Precision Care for Every Vehicle</h2>
+          <p>Streamlined Vehicle Intake, Diagnostics &amp; Service Tracking</p>
+          <div class="hero-highlights">
+            <span>Live Job Tracking</span>
+            <span>Mechanic Scheduling</span>
+            <span>Customer Vehicle Registry</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="auth-panel">
+        <div class="auth-card">
+          <div class="auth-tabs">
+            <button class="tab-btn active" data-tab="login">Staff Login</button>
+            <button class="tab-btn" data-tab="register">Register Staff</button>
+          </div>
+
+          <!-- Login Form -->
+          <form id="loginForm" class="auth-form">
+            <h2>Sign in to Workshop</h2>
+            <p class="form-hint">Enter your staff credentials to access workshop operations.</p>
+            <div class="form-group">
+              <label for="loginEmail">Email</label>
+              <input type="email" id="loginEmail" required placeholder="mechanic@workshop.com" />
+            </div>
+            <div class="form-group">
+              <label for="loginPassword">Password</label>
+              <input type="password" id="loginPassword" required placeholder="Enter password" />
+            </div>
+            <button type="submit" class="btn btn-primary btn-full">Login</button>
+          </form>
+
+          <!-- Register Form -->
+          <form id="registerForm" class="auth-form" hidden>
+            <h2>Onboard Workshop Staff</h2>
+            <p class="form-hint">Create a staff account for the service center portal.</p>
+            <div class="form-group">
+              <label for="regName">Full Name</label>
+              <input type="text" id="regName" required placeholder="e.g. Ravi Sharma" />
+            </div>
+            <div class="form-group">
+              <label for="regEmail">Email</label>
+              <input type="email" id="regEmail" required placeholder="ravi@workshop.com" />
+            </div>
+            <div class="form-group">
+              <label for="regPassword">Password (min 6 chars)</label>
+              <input type="password" id="regPassword" minlength="6" required placeholder="Create password" />
+            </div>
+            <p class="form-hint">New staff accounts start as Mechanic. Only an Admin can change roles.</p>
+            <button type="submit" class="btn btn-primary btn-full">Create Account</button>
+          </form>
+        </div>
       </div>
-
-      <!-- Login Form -->
-      <form id="loginForm" class="auth-form">
-        <h2>Sign in to Workshop</h2>
-        <p class="form-hint">Authenticate with your staff credentials to receive a Bearer JWT.</p>
-        <div class="form-group">
-          <label for="loginEmail">Email</label>
-          <input type="email" id="loginEmail" required placeholder="mechanic@workshop.com" />
-        </div>
-        <div class="form-group">
-          <label for="loginPassword">Password</label>
-          <input type="password" id="loginPassword" required placeholder="Enter password" />
-        </div>
-        <button type="submit" class="btn btn-primary btn-full">Login</button>
-      </form>
-
-      <!-- Register Form -->
-      <form id="registerForm" class="auth-form" hidden>
-        <h2>Onboard Workshop Staff</h2>
-        <p class="form-hint">Passwords are salted and hashed with bcryptjs (10 rounds).</p>
-        <div class="form-group">
-          <label for="regName">Full Name</label>
-          <input type="text" id="regName" required placeholder="e.g. Ravi Sharma" />
-        </div>
-        <div class="form-group">
-          <label for="regEmail">Email</label>
-          <input type="email" id="regEmail" required placeholder="ravi@workshop.com" />
-        </div>
-        <div class="form-group">
-          <label for="regPassword">Password (min 6 chars)</label>
-          <input type="password" id="regPassword" minlength="6" required placeholder="Create password" />
-        </div>
-        <p class="form-hint">New staff accounts start as Mechanic. Only an Admin can change roles.</p>
-        <button type="submit" class="btn btn-primary btn-full">Create Account</button>
-      </form>
     </div>
   </main>
 
   <!-- Dashboard View (Protected) -->
   <main id="dashboardView" class="dashboard" hidden>
+    <!-- Workshop Welcome Banner -->
+    <section class="welcome-banner">
+      <div class="welcome-banner-content">
+        <div>
+          <span class="hero-pill">Workshop Operations</span>
+          <h2 id="welcomeTitle">Welcome back</h2>
+          <p id="welcomeSubtitle">Monitor vehicle intake, active repairs, and service delivery.</p>
+        </div>
+        <div class="welcome-user-pill" id="welcomeUserMeta"></div>
+      </div>
+    </section>
+
     <!-- KPI Row -->
     <section class="kpi-grid">
       <div class="kpi-card">
@@ -102,7 +140,7 @@
     <!-- Section 1: Service Jobs -->
     <section id="jobsSection" class="panel-grid">
       <div class="card">
-        <h3>Create Service Job <span class="rule-tag">Data Rule</span></h3>
+        <h3>Create Service Job</h3>
         <form id="createJobForm" class="stack-form">
           <div class="form-group">
             <label for="jobVehicleId">Select Vehicle</label>
@@ -130,7 +168,7 @@
 
       <div class="card card-wide">
         <div class="card-header">
-          <h3>Service Job Queue <span class="rule-tag">Access &amp; Limit Rules</span></h3>
+          <h3>Service Job Queue</h3>
           <div class="filter-bar">
             <select id="jobStatusFilter">
               <option value="">All Statuses</option>

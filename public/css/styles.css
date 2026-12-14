@@ -440,6 +440,24 @@ th {
   color: #475569;
 }
 
+.section-divider {
+  margin-top: 1.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
+.role-select {
+  width: auto;
+  min-width: 150px;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.82rem;
+}
+
+.role-badge {
+  background: #eff6ff;
+  color: var(--primary);
+}
+
 /* Toast Notifications */
 .toast-container {
   position: fixed;

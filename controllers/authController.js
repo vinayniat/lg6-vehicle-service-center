@@ -18,11 +18,21 @@ const register = async (req, res, next) => {
       });
     }
 
+    const adminExists = await User.exists({ role: 'admin' });
+    if (adminExists && role && role !== 'mechanic') {
+      return res.status(403).json({
+        success: false,
+        error: 'Only an admin can assign admin or advisor roles'
+      });
+    }
+
+    const assignedRole = adminExists ? 'mechanic' : role || 'mechanic';
+
     const user = await User.create({
       name,
       email: normalizedEmail,
       password,
-      role: role || 'mechanic'
+      role: assignedRole
     });
 
     const token = generateToken(user._id, user.role);
@@ -106,4 +116,61 @@ const getMe = async (req, res, next) => {
   }
 };
 
-module.exports = { register, login, getMe };
+const ALLOWED_ROLES = ['mechanic', 'advisor', 'admin'];
+
+// @desc    List all workshop staff users
+// @route   GET /api/auth/users
+// @access  Private (Admin only)
+const getAllUsers = async (req, res, next) => {
+  try {
+    const users = await User.find()
+      .select('_id name email role createdAt')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      count: users.length,
+      data: users
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// @desc    Update a staff user's role
+// @route   PATCH /api/auth/users/:id/role
+// @access  Private (Admin only)
+const updateUserRole = async (req, res, next) => {
+  try {
+    const { role } = req.body;
+    if (!role || !ALLOWED_ROLES.includes(role)) {
+      return res.status(400).json({
+        success: false,
+        error: `Validation Error: role must be one of [${ALLOWED_ROLES.join(', ')}]`
+      });
+    }
+
+    const user = await User.findByIdAndUpdate(
+      req.params.id,
+      { role },
+      { new: true, runValidators: true }
+    ).select('_id name email role');
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        error: 'User not found'
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: user
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+module.exports = { register, login, getMe, getAllUsers, updateUserRole };

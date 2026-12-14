@@ -7,6 +7,7 @@ const state = {
   vehicles: [],
   jobs: [],
   mechanics: [],
+  users: [],
   editingJobId: null
 };
 
@@ -99,6 +100,7 @@ function renderApp() {
     assignMechanicGroup.hidden = true;
     jobMechanicSelect.required = false;
     state.mechanics = [];
+    state.users = [];
     state.editingJobId = null;
   }
 }
@@ -106,7 +108,7 @@ function renderApp() {
 async function loadDashboardData() {
   try {
     if (state.user?.role === 'admin') {
-      await fetchMechanicsSummary();
+      await Promise.all([fetchMechanicsSummary(), fetchStaffUsers()]);
     }
     await Promise.all([fetchVehicles(), fetchJobs()]);
     updateKPIs();
@@ -139,6 +141,12 @@ async function fetchMechanicsSummary() {
   state.mechanics = res.data || [];
   renderMechanicsTable();
   populateMechanicDropdown();
+}
+
+async function fetchStaffUsers() {
+  const res = await apiRequest('/auth/users');
+  state.users = res.data || [];
+  renderStaffRolesTable();
 }
 
 async function refreshJobsAndSummary() {
@@ -181,6 +189,54 @@ function renderMechanicsTable() {
     })
     .join('');
 }
+
+function renderStaffRolesTable() {
+  const tbody = document.getElementById('staffRolesTableBody');
+  if (!tbody) return;
+  if (!state.users.length) {
+    tbody.innerHTML = '<tr><td colspan="5">No staff accounts found.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = state.users
+    .map((u) => {
+      const uid = escapeHtml(u._id);
+      return `
+      <tr>
+        <td><strong>${escapeHtml(u.name)}</strong></td>
+        <td>${escapeHtml(u.email)}</td>
+        <td><span class="status-badge role-badge">${escapeHtml(u.role)}</span></td>
+        <td>
+          <select id="roleSelect-${uid}" class="role-select">
+            <option value="mechanic" ${u.role === 'mechanic' ? 'selected' : ''}>Mechanic</option>
+            <option value="advisor" ${u.role === 'advisor' ? 'selected' : ''}>Service Advisor</option>
+            <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
+          </select>
+        </td>
+        <td>
+          <button type="button" class="btn btn-primary btn-sm" onclick="updateStaffRole('${uid}')">Save Role</button>
+        </td>
+      </tr>`;
+    })
+    .join('');
+}
+
+window.updateStaffRole = async (userId) => {
+  try {
+    const roleSelect = document.getElementById(`roleSelect-${userId}`);
+    if (!roleSelect) return;
+    const role = roleSelect.value;
+    await apiRequest(`/auth/users/${userId}/role`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role })
+    });
+    showToast('Staff role updated (200 OK)');
+    await Promise.all([fetchStaffUsers(), fetchMechanicsSummary()]);
+    renderJobsList();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+};
 
 function updateKPIs() {
   document.getElementById('kpiVehicles').textContent = state.vehicles.length;
@@ -455,7 +511,7 @@ document.getElementById('registerForm').addEventListener('submit', async (e) => 
         name: document.getElementById('regName').value,
         email: document.getElementById('regEmail').value,
         password: document.getElementById('regPassword').value,
-        role: document.getElementById('regRole').value
+        role: 'mechanic'
       })
     });
     showToast('Account registered & logged in (201 Created)');
@@ -527,7 +583,7 @@ document.getElementById('refreshJobsBtn').addEventListener('click', async () => 
 });
 document.getElementById('refreshMechanicsBtn').addEventListener('click', async () => {
   try {
-    await fetchMechanicsSummary();
+    await Promise.all([fetchMechanicsSummary(), fetchStaffUsers()]);
   } catch (err) {
     showToast(err.message, 'error');
   }

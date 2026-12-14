@@ -102,11 +102,10 @@ function renderApp() {
 
 async function loadDashboardData() {
   try {
-    const tasks = [fetchVehicles(), fetchJobs()];
     if (state.user?.role === 'admin') {
-      tasks.push(fetchMechanicsSummary());
+      await fetchMechanicsSummary();
     }
-    await Promise.all(tasks);
+    await Promise.all([fetchVehicles(), fetchJobs()]);
     updateKPIs();
   } catch (err) {
     showToast(err.message, 'error');
@@ -140,11 +139,11 @@ async function fetchMechanicsSummary() {
 }
 
 async function refreshJobsAndSummary() {
-  await fetchJobs();
-  updateKPIs();
   if (state.user?.role === 'admin') {
     await fetchMechanicsSummary();
   }
+  await fetchJobs();
+  updateKPIs();
 }
 
 function escapeHtml(value) {
@@ -209,13 +208,13 @@ function populateMechanicDropdown() {
   const select = document.getElementById('jobMechanicId');
   if (!select) return;
   const currentValue = select.value;
-  select.innerHTML = '<option value="">-- Assign to Mechanic --</option>';
-  state.mechanics.forEach((m) => {
-    const opt = document.createElement('option');
-    opt.value = m._id;
-    opt.textContent = `${m.name} (${m.availability})`;
-    select.appendChild(opt);
-  });
+  const options = state.mechanics
+    .map(
+      (m) =>
+        `<option value="${escapeHtml(m._id || m.id)}">${escapeHtml(m.name)} (${escapeHtml(m.availability)})</option>`
+    )
+    .join('');
+  select.innerHTML = `<option value="">-- Assign to Mechanic --</option>${options}`;
   if (currentValue) {
     select.value = currentValue;
   }
@@ -268,12 +267,12 @@ function renderJobsList() {
 
       const mechanicOptions = isAdmin
         ? state.mechanics
-            .map(
-              (m) =>
-                `<option value="${escapeHtml(m._id)}" ${
-                  String(m._id) === String(mechId) ? 'selected' : ''
-                }>${escapeHtml(m.name)} (${escapeHtml(m.availability)})</option>`
-            )
+            .map((m) => {
+              const mechanicIdValue = m._id || m.id;
+              return `<option value="${escapeHtml(mechanicIdValue)}" ${
+                String(mechanicIdValue) === String(mechId) ? 'selected' : ''
+              }>${escapeHtml(m.name)} (${escapeHtml(m.availability)})</option>`;
+            })
             .join('')
         : '';
 

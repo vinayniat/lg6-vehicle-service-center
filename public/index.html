@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AutoCare LG6 — Vehicle Service Center Management</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <!-- Top Navigation -->
+  <header class="navbar">
+    <div class="nav-brand">
+      <div class="brand-icon">LG6</div>
+      <div>
+        <h1>Vehicle Service Center</h1>
+        <p class="subtitle">Brief 29 · Secure Workshop Portal</p>
+      </div>
+    </div>
+    <div class="nav-user" id="navUser" hidden>
+      <span class="user-badge" id="userBadge"></span>
+      <button class="btn btn-outline btn-sm" id="logoutBtn">Logout</button>
+    </div>
+  </header>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- Auth View (Login & Register) -->
+  <main id="authView" class="auth-container">
+    <div class="auth-card">
+      <div class="auth-tabs">
+        <button class="tab-btn active" data-tab="login">Staff Login</button>
+        <button class="tab-btn" data-tab="register">Register Staff</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="loginForm" class="auth-form">
+        <h2>Sign in to Workshop</h2>
+        <p class="form-hint">Authenticate with your staff credentials to receive a Bearer JWT.</p>
+        <div class="form-group">
+          <label for="loginEmail">Email</label>
+          <input type="email" id="loginEmail" required placeholder="mechanic@workshop.com" />
+        </div>
+        <div class="form-group">
+          <label for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" required placeholder="Enter password" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Login &amp; Get JWT</button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="registerForm" class="auth-form" hidden>
+        <h2>Onboard Workshop Staff</h2>
+        <p class="form-hint">Passwords are salted and hashed with bcryptjs (10 rounds).</p>
+        <div class="form-group">
+          <label for="regName">Full Name</label>
+          <input type="text" id="regName" required placeholder="e.g. Ravi Sharma" />
+        </div>
+        <div class="form-group">
+          <label for="regEmail">Email</label>
+          <input type="email" id="regEmail" required placeholder="ravi@workshop.com" />
+        </div>
+        <div class="form-group">
+          <label for="regPassword">Password (min 6 chars)</label>
+          <input type="password" id="regPassword" minlength="6" required placeholder="Create password" />
+        </div>
+        <div class="form-group">
+          <label for="regRole">Role</label>
+          <select id="regRole">
+            <option value="mechanic">Mechanic</option>
+            <option value="advisor">Service Advisor</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Create Account</button>
+      </form>
+    </div>
+  </main>
+
+  <!-- Dashboard View (Protected) -->
+  <main id="dashboardView" class="dashboard" hidden>
+    <!-- KPI Row -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <span class="kpi-label">Registered Vehicles</span>
+        <strong class="kpi-value" id="kpiVehicles">0</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Active Jobs</span>
+        <strong class="kpi-value" id="kpiActiveJobs">0</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">My Assigned Jobs</span>
+        <strong class="kpi-value" id="kpiMyJobs">0</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Closed (Locked)</span>
+        <strong class="kpi-value" id="kpiClosedJobs">0</strong>
+      </div>
+    </section>
+
+    <!-- Main Workspace Tabs -->
+    <div class="workspace-tabs">
+      <button class="ws-tab active" data-section="jobsSection">Service Jobs</button>
+      <button class="ws-tab" data-section="vehiclesSection">Vehicles Registry</button>
+    </div>
+
+    <!-- Section 1: Service Jobs -->
+    <section id="jobsSection" class="panel-grid">
+      <div class="card">
+        <h3>Create Service Job <span class="rule-tag">Data Rule</span></h3>
+        <form id="createJobForm" class="stack-form">
+          <div class="form-group">
+            <label for="jobVehicleId">Select Vehicle</label>
+            <select id="jobVehicleId" required>
+              <option value="">-- Choose Registered Vehicle --</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="jobDescription">Service Description</label>
+            <input type="text" id="jobDescription" required placeholder="e.g. Brake pad replacement &amp; oil change" />
+          </div>
+          <div class="form-group">
+            <label for="jobCost">Estimated Cost (INR)</label>
+            <input type="number" id="jobCost" min="0" value="1500" required />
+          </div>
+          <button type="submit" class="btn btn-primary">Create Job (Pending)</button>
+        </form>
+      </div>
+
+      <div class="card card-wide">
+        <div class="card-header">
+          <h3>Service Job Queue <span class="rule-tag">Access &amp; Limit Rules</span></h3>
+          <div class="filter-bar">
+            <select id="jobStatusFilter">
+              <option value="">All Statuses</option>
+              <option value="pending">Pending</option>
+              <option value="in_progress">In Progress</option>
+              <option value="completed">Completed</option>
+              <option value="closed">Closed (Locked)</option>
+            </select>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="myJobsOnly" /> My Jobs Only
+            </label>
+            <button class="btn btn-outline btn-sm" id="refreshJobsBtn">Refresh</button>
+          </div>
+        </div>
+        <div id="jobsList" class="jobs-list"></div>
+      </div>
+    </section>
+
+    <!-- Section 2: Vehicles Registry -->
+    <section id="vehiclesSection" class="panel-grid" hidden>
+      <div class="card">
+        <h3>Register Vehicle</h3>
+        <form id="createVehicleForm" class="stack-form">
+          <div class="form-group">
+            <label for="vehReg">Registration Number</label>
+            <input type="text" id="vehReg" required placeholder="TS09AB1234" />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="vehMake">Make</label>
+              <input type="text" id="vehMake" required placeholder="Honda" />
+            </div>
+            <div class="form-group">
+              <label for="vehModel">Model</label>
+              <input type="text" id="vehModel" required placeholder="City" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="vehOwner">Owner Name</label>
+              <input type="text" id="vehOwner" required placeholder="Ravi Kumar" />
+            </div>
+            <div class="form-group">
+              <label for="vehPhone">Owner Phone</label>
+              <input type="text" id="vehPhone" required placeholder="9876543210" />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary">Register Vehicle</button>
+        </form>
+      </div>
+
+      <div class="card card-wide">
+        <div class="card-header">
+          <h3>Customer Vehicles</h3>
+          <div class="filter-bar">
+            <input type="text" id="vehicleSearchInput" placeholder="Search reg no, make, owner..." />
+            <button class="btn btn-outline btn-sm" id="searchVehiclesBtn">Search</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Reg. No</th>
+                <th>Vehicle</th>
+                <th>Owner</th>
+                <th>Phone</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="vehiclesTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>

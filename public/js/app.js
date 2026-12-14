@@ -6,7 +6,8 @@ const state = {
   user: JSON.parse(localStorage.getItem('lg6_user') || 'null'),
   vehicles: [],
   jobs: [],
-  mechanics: []
+  mechanics: [],
+  editingJobId: null
 };
 
 const NEXT_STATUS = {
@@ -75,6 +76,7 @@ function activateWorkspaceSection(sectionId) {
 
 function renderApp() {
   const mechanicsTabBtn = document.getElementById('mechanicsTabBtn');
+  const assignMechanicGroup = document.getElementById('assignMechanicGroup');
   if (state.token && state.user) {
     const isAdmin = state.user.role === 'admin';
     authView.hidden = true;
@@ -82,6 +84,7 @@ function renderApp() {
     navUser.hidden = false;
     userBadge.textContent = `${state.user.name} (${state.user.role})`;
     mechanicsTabBtn.hidden = !isAdmin;
+    assignMechanicGroup.hidden = !isAdmin;
     if (!isAdmin && !document.getElementById('mechanicsSection').hidden) {
       activateWorkspaceSection('jobsSection');
     }
@@ -91,7 +94,9 @@ function renderApp() {
     dashboardView.hidden = true;
     navUser.hidden = true;
     mechanicsTabBtn.hidden = true;
+    assignMechanicGroup.hidden = true;
     state.mechanics = [];
+    state.editingJobId = null;
   }
 }
 
@@ -118,10 +123,8 @@ async function fetchVehicles(search = '') {
 
 async function fetchJobs() {
   const status = document.getElementById('jobStatusFilter').value;
-  const myOnly = document.getElementById('myJobsOnly').checked;
   const params = new URLSearchParams();
   if (status) params.set('status', status);
-  if (myOnly && state.user) params.set('mechanicId', state.user.id);
 
   const query = params.toString() ? `?${params.toString()}` : '';
   const res = await apiRequest(`/jobs${query}`);
@@ -133,6 +136,7 @@ async function fetchMechanicsSummary() {
   const res = await apiRequest('/jobs/mechanics-summary');
   state.mechanics = res.data || [];
   renderMechanicsTable();
+  populateMechanicDropdown();
 }
 
 async function refreshJobsAndSummary() {
@@ -201,6 +205,22 @@ function populateVehicleDropdown() {
   });
 }
 
+function populateMechanicDropdown() {
+  const select = document.getElementById('jobMechanicId');
+  if (!select) return;
+  const currentValue = select.value;
+  select.innerHTML = '<option value="">-- Assign to Mechanic --</option>';
+  state.mechanics.forEach((m) => {
+    const opt = document.createElement('option');
+    opt.value = m._id;
+    opt.textContent = `${m.name} (${m.availability})`;
+    select.appendChild(opt);
+  });
+  if (currentValue) {
+    select.value = currentValue;
+  }
+}
+
 function renderVehiclesTable() {
   const tbody = document.getElementById('vehiclesTableBody');
   if (!state.vehicles.length) {
@@ -235,42 +255,125 @@ function renderJobsList() {
     return;
   }
 
+  const isAdmin = state.user?.role === 'admin';
+
   container.innerHTML = state.jobs
     .map((job) => {
       const veh = job.vehicleId || {};
       const mech = job.mechanicId || {};
+      const mechId = typeof mech === 'object' ? mech._id : mech;
       const next = NEXT_STATUS[job.status];
       const isClosed = job.status === 'closed';
+      const isEditing = state.editingJobId === job._id && !isClosed;
+
+      const mechanicOptions = isAdmin
+        ? state.mechanics
+            .map(
+              (m) =>
+                `<option value="${escapeHtml(m._id)}" ${
+                  String(m._id) === String(mechId) ? 'selected' : ''
+                }>${escapeHtml(m.name)} (${escapeHtml(m.availability)})</option>`
+            )
+            .join('')
+        : '';
 
       return `
       <div class="job-item">
         <div>
-          <strong>${job.description}</strong>
-          <span class="status-badge status-${job.status}">${job.status.replace('_', ' ')}</span>
+          <strong>${escapeHtml(job.description)}</strong>
+          <span class="status-badge status-${escapeHtml(job.status)}">${escapeHtml(job.status.replace('_', ' '))}</span>
           <div class="job-meta">
-            Vehicle: <strong>${veh.registrationNumber || 'N/A'}</strong> (${veh.make || ''} ${veh.model || ''})
-            · Mechanic: <strong>${mech.name || 'Assigned'}</strong>
-            · Cost: ₹${job.cost ?? 0}
+            Vehicle: <strong>${escapeHtml(veh.registrationNumber || 'N/A')}</strong> (${escapeHtml(veh.make || '')} ${escapeHtml(veh.model || '')})
+            · Mechanic: <strong>${escapeHtml(mech.name || 'Assigned')}</strong>
+            · Cost: ₹${Number(job.cost) || 0}
           </div>
         </div>
         <div class="job-actions">
           ${
+            !isClosed
+              ? `<button class="btn btn-outline btn-sm" onclick="startEditJob('${escapeHtml(job._id)}')">Edit</button>`
+              : ''
+          }
+          ${
             next
-              ? `<button class="btn btn-primary btn-sm" onclick="advanceJobStatus('${job._id}', '${next}')">
-                   Move to ${next.replace('_', ' ')}
+              ? `<button class="btn btn-primary btn-sm" onclick="advanceJobStatus('${escapeHtml(job._id)}', '${escapeHtml(next)}')">
+                   Move to ${escapeHtml(next.replace('_', ' '))}
                  </button>`
               : '<span class="rule-tag">Locked (Closed)</span>'
           }
           ${
-            state.user?.role === 'admin' && !isClosed
-              ? `<button class="btn btn-danger btn-sm" onclick="deleteJob('${job._id}')">Delete</button>`
+            isAdmin && !isClosed
+              ? `<button class="btn btn-danger btn-sm" onclick="deleteJob('${escapeHtml(job._id)}')">Delete</button>`
               : ''
           }
         </div>
+        ${
+          isEditing
+            ? `<form class="job-edit-form" onsubmit="saveEditJob(event, '${escapeHtml(job._id)}')">
+                 <div class="form-group">
+                   <label for="editDesc-${escapeHtml(job._id)}">Description</label>
+                   <input type="text" id="editDesc-${escapeHtml(job._id)}" value="${escapeHtml(job.description)}" required />
+                 </div>
+                 <div class="form-group">
+                   <label for="editCost-${escapeHtml(job._id)}">Cost (INR)</label>
+                   <input type="number" id="editCost-${escapeHtml(job._id)}" min="0" value="${Number(job.cost) || 0}" required />
+                 </div>
+                 ${
+                   isAdmin
+                     ? `<div class="form-group">
+                          <label for="editMech-${escapeHtml(job._id)}">Assign Mechanic</label>
+                          <select id="editMech-${escapeHtml(job._id)}">
+                            <option value="">-- Keep Current --</option>
+                            ${mechanicOptions}
+                          </select>
+                        </div>`
+                     : ''
+                 }
+                 <div class="job-edit-actions">
+                   <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                   <button type="button" class="btn btn-outline btn-sm" onclick="cancelEditJob()">Cancel</button>
+                 </div>
+               </form>`
+            : ''
+        }
       </div>`;
     })
     .join('');
 }
+
+window.startEditJob = (jobId) => {
+  state.editingJobId = jobId;
+  renderJobsList();
+};
+
+window.cancelEditJob = () => {
+  state.editingJobId = null;
+  renderJobsList();
+};
+
+window.saveEditJob = async (event, jobId) => {
+  event.preventDefault();
+  try {
+    const payload = {
+      description: document.getElementById(`editDesc-${jobId}`).value,
+      cost: Number(document.getElementById(`editCost-${jobId}`).value)
+    };
+    const mechSelect = document.getElementById(`editMech-${jobId}`);
+    if (state.user?.role === 'admin' && mechSelect && mechSelect.value) {
+      payload.mechanicId = mechSelect.value;
+    }
+
+    await apiRequest(`/jobs/${jobId}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload)
+    });
+    state.editingJobId = null;
+    showToast('Service job updated (200 OK)');
+    await refreshJobsAndSummary();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+};
 
 window.advanceJobStatus = async (jobId, nextStatus) => {
   try {
@@ -384,13 +487,19 @@ document.getElementById('createVehicleForm').addEventListener('submit', async (e
 document.getElementById('createJobForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   try {
+    const payload = {
+      vehicleId: document.getElementById('jobVehicleId').value,
+      description: document.getElementById('jobDescription').value,
+      cost: Number(document.getElementById('jobCost').value)
+    };
+    const mechanicSelect = document.getElementById('jobMechanicId');
+    if (state.user?.role === 'admin' && mechanicSelect && mechanicSelect.value) {
+      payload.mechanicId = mechanicSelect.value;
+    }
+
     await apiRequest('/jobs', {
       method: 'POST',
-      body: JSON.stringify({
-        vehicleId: document.getElementById('jobVehicleId').value,
-        description: document.getElementById('jobDescription').value,
-        cost: Number(document.getElementById('jobCost').value)
-      })
+      body: JSON.stringify(payload)
     });
     e.target.reset();
     showToast('Service job created (201 Created)');
@@ -402,7 +511,6 @@ document.getElementById('createJobForm').addEventListener('submit', async (e) =>
 
 document.getElementById('logoutBtn').addEventListener('click', logout);
 document.getElementById('jobStatusFilter').addEventListener('change', fetchJobs);
-document.getElementById('myJobsOnly').addEventListener('change', fetchJobs);
 document.getElementById('refreshJobsBtn').addEventListener('click', async () => {
   try {
     await refreshJobsAndSummary();

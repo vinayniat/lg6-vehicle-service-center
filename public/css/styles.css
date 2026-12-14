@@ -395,6 +395,28 @@ input:focus, select:focus {
   flex-wrap: wrap;
 }
 
+.job-edit-form {
+  flex-basis: 100%;
+  width: 100%;
+  margin-top: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.job-edit-form .form-group {
+  margin-bottom: 0;
+}
+
+.job-edit-actions {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+}
+
 /* Tables */
 .table-wrap {
   overflow-x: auto;

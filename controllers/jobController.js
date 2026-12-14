@@ -1,4 +1,5 @@
 // Role 4 (Myadaboina Prasanna Kumar - 252U1R9103): Service Job CRUD & Limit Rule
+const mongoose = require('mongoose');
 const Job = require('../models/Job');
 const Vehicle = require('../models/Vehicle');
 const User = require('../models/User');
@@ -21,9 +22,12 @@ const createJob = async (req, res, next) => {
       });
     }
 
+    const assignedMechanicId =
+      req.user.role === 'admin' && mechanicId ? mechanicId : req.user.id;
+
     const job = await Job.create({
       vehicleId,
-      mechanicId: mechanicId || req.user.id,
+      mechanicId: assignedMechanicId,
       description,
       cost: cost || 0,
       status: 'pending'
@@ -43,6 +47,7 @@ const getJobs = async (req, res, next) => {
     const filter = {};
     if (req.query.status) filter.status = req.query.status;
     if (req.query.mechanicId) filter.mechanicId = req.query.mechanicId;
+    if (req.user.role === 'mechanic') filter.mechanicId = req.user.id;
 
     const jobs = await Job.find(filter)
       .populate('vehicleId', 'registrationNumber make model ownerName')
@@ -91,9 +96,18 @@ const updateJob = async (req, res, next) => {
       });
     }
 
-    const { description, cost } = req.body;
+    const { description, cost, mechanicId } = req.body;
     if (description !== undefined) job.description = description;
     if (cost !== undefined) job.cost = cost;
+    if (req.user.role === 'admin' && mechanicId) {
+      if (!mongoose.Types.ObjectId.isValid(mechanicId)) {
+        return res.status(400).json({
+          success: false,
+          error: 'Validation Error: Invalid mechanicId format'
+        });
+      }
+      job.mechanicId = mechanicId;
+    }
 
     await job.save();
     return res.status(200).json({ success: true, data: job });

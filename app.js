@@ -1,5 +1,6 @@
 const path = require('path');
 const express = require('express');
+const connectDB = require('./config/db');
 const errorHandler = require('./middleware/errorHandler');
 
 const app = express();
@@ -16,6 +17,16 @@ app.get('/api/health', (req, res) => {
     success: true,
     message: 'LG6 Vehicle Service Center Full-Stack API is running'
   });
+});
+
+// Ensure MongoDB is connected before handling API routes
+app.use('/api', async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (err) {
+    next(err);
+  }
 });
 
 // Mount API routes

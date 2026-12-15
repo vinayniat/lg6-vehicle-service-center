@@ -231,6 +231,9 @@ function renderStaffRolesTable() {
   tbody.innerHTML = state.users
     .map((u) => {
       const uid = escapeHtml(u._id);
+      const isSelf = String(u._id) === String(state.user?.id);
+      const canRemove =
+        !u.isMainAdmin && !isSelf && (u.role !== 'admin' || isLoggedInMainAdmin);
       let controlsHtml = '';
 
       if (u.isMainAdmin) {
@@ -247,7 +250,14 @@ function renderStaffRolesTable() {
           </select>
         </td>
         <td>
-          <button type="button" class="btn btn-primary btn-sm" onclick="updateStaffRole('${uid}')">Save Role</button>
+          <div class="job-actions">
+            <button type="button" class="btn btn-primary btn-sm" onclick="updateStaffRole('${uid}')">Save Role</button>
+            ${
+              canRemove
+                ? `<button type="button" class="btn btn-danger btn-sm" onclick="removeStaffUser('${uid}')">Remove</button>`
+                : ''
+            }
+          </div>
         </td>`;
       }
 
@@ -261,6 +271,23 @@ function renderStaffRolesTable() {
     })
     .join('');
 }
+
+window.removeStaffUser = async (userId) => {
+  const user = state.users.find((u) => String(u._id) === String(userId));
+  const staffName = user ? user.name : 'this user';
+  if (!confirm(`Remove ${staffName} from workshop staff?`)) {
+    return;
+  }
+
+  try {
+    const res = await apiRequest(`/auth/users/${userId}`, { method: 'DELETE' });
+    showToast(res.message || 'Staff member removed successfully');
+    await Promise.all([fetchStaffUsers(), fetchMechanicsSummary(), fetchJobs()]);
+    updateKPIs();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+};
 
 window.updateStaffRole = async (userId) => {
   try {

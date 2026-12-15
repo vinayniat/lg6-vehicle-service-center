@@ -5,7 +5,8 @@ const {
   login,
   getMe,
   getAllUsers,
-  updateUserRole
+  updateUserRole,
+  deleteUser
 } = require('../controllers/authController');
 const { protect, authorizeRoles } = require('../middleware/authMiddleware');
 const {
@@ -24,6 +25,13 @@ router.patch(
   authorizeRoles('admin'),
   validateObjectIdParam('id'),
   updateUserRole
+);
+router.delete(
+  '/users/:id',
+  protect,
+  authorizeRoles('admin'),
+  validateObjectIdParam('id'),
+  deleteUser
 );
 
 module.exports = router;

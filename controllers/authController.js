@@ -1,5 +1,6 @@
 // Role 1 (Register) & Role 2 (Login + JWT)
 const User = require('../models/User');
+const Job = require('../models/Job');
 const generateToken = require('../utils/generateToken');
 
 // @desc    Register a new workshop staff member
@@ -204,4 +205,68 @@ const updateUserRole = async (req, res, next) => {
   }
 };
 
-module.exports = { register, login, getMe, getAllUsers, updateUserRole };
+// @desc    Remove a workshop staff account
+// @route   DELETE /api/auth/users/:id
+// @access  Private (Admin only)
+const deleteUser = async (req, res, next) => {
+  try {
+    const [targetUser, mainAdmin] = await Promise.all([
+      User.findById(req.params.id),
+      getMainAdmin()
+    ]);
+
+    if (!targetUser) {
+      return res.status(404).json({
+        success: false,
+        error: 'User not found'
+      });
+    }
+
+    if (mainAdmin && targetUser._id.toString() === mainAdmin._id.toString()) {
+      return res.status(403).json({
+        success: false,
+        error: 'Main admin account cannot be removed'
+      });
+    }
+
+    if (targetUser._id.toString() === req.user.id) {
+      return res.status(400).json({
+        success: false,
+        error: 'You cannot remove your own account'
+      });
+    }
+
+    if (
+      targetUser.role === 'admin' &&
+      (!mainAdmin || req.user.id !== mainAdmin._id.toString())
+    ) {
+      return res.status(403).json({
+        success: false,
+        error: 'Only the main admin can remove another admin'
+      });
+    }
+
+    const hasActiveJobs = await Job.exists({
+      mechanicId: targetUser._id,
+      status: { $in: ['pending', 'in_progress'] }
+    });
+
+    if (hasActiveJobs) {
+      return res.status(400).json({
+        success: false,
+        error: 'Reassign or close active jobs for this mechanic before removing'
+      });
+    }
+
+    await targetUser.deleteOne();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Staff member removed successfully'
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+module.exports = { register, login, getMe, getAllUsers, updateUserRole, deleteUser };

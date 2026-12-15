@@ -663,20 +663,6 @@ document.getElementById('createJobForm').addEventListener('submit', async (e) =>
 
 document.getElementById('logoutBtn').addEventListener('click', logout);
 document.getElementById('jobStatusFilter').addEventListener('change', fetchJobs);
-document.getElementById('refreshJobsBtn').addEventListener('click', async () => {
-  try {
-    await refreshJobsAndSummary();
-  } catch (err) {
-    showToast(err.message, 'error');
-  }
-});
-document.getElementById('refreshMechanicsBtn').addEventListener('click', async () => {
-  try {
-    await Promise.all([fetchMechanicsSummary(), fetchStaffUsers()]);
-  } catch (err) {
-    showToast(err.message, 'error');
-  }
-});
 document.getElementById('searchVehiclesBtn').addEventListener('click', () => {
   fetchVehicles(document.getElementById('vehicleSearchInput').value);
 });
